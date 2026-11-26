@@ -1,0 +1,204 @@
+<title>Diagnóstico de hojas de arroz</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap">
+<style>
+/* Layout: una columna de herramienta — carga de foto arriba, resultado con barras por clase, ficha del modelo abajo */
+:root {
+  --bg: #F5F3EC; --surface: #FBFAF6; --line: #DCD6C4; --fg: #1C2B22; --muted: #55635A;
+  --accent: #2F6B47; --accent-soft: #E3EEE6; --amber: #B07D12; --warn-bg: #FBF0D6;
+  --bar-track: #E6E1D2;
+  --display: 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif;
+  --text: 'Inter', 'Helvetica Neue', Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121C16; --surface: #1A2720; --line: #2E4237; --fg: #E8EEE9; --muted: #A9B8AE;
+  --accent: #6FBF8E; --accent-soft: #1F3A2B; --amber: #E2B83C; --warn-bg: #3A3118; --bar-track: #26372D; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #121C16; --surface: #1A2720; --line: #2E4237; --fg: #E8EEE9; --muted: #A9B8AE;
+  --accent: #6FBF8E; --accent-soft: #1F3A2B; --amber: #E2B83C; --warn-bg: #3A3118; --bar-track: #26372D; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--text); font-size: 16px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.wrap { max-width: 980px; margin: 0 auto; padding-block: 40px 56px; display: flex; flex-direction: column; gap: 28px; }
+.eyebrow { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; font-weight: 600; color: var(--amber); }
+h1 { font-family: var(--display); font-size: clamp(30px, 5vw, 44px); line-height: 1.08; margin: 6px 0 10px; text-wrap: balance; }
+.lead { color: var(--muted); max-width: 62ch; margin: 0; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+@media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 22px; min-width: 0; }
+.drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center;
+  min-height: 300px; border: 2px dashed var(--line); border-radius: 12px; padding: 18px; cursor: pointer; transition: border-color .15s, background .15s; }
+.drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+.drop:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+.drop img { max-width: 100%; max-height: 300px; border-radius: 8px; object-fit: contain; }
+.drop .hint { color: var(--muted); font-size: 14px; }
+.btn { font: 600 15px var(--text); background: var(--accent); color: var(--surface); border: 0; border-radius: 999px; padding: 10px 18px; cursor: pointer; }
+.btn:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+h2 { font-family: var(--display); font-size: 22px; margin: 0 0 4px; }
+.verdict { font-family: var(--display); font-size: 34px; font-weight: 700; color: var(--accent); margin: 4px 0 2px; }
+.conf { color: var(--muted); margin: 0 0 16px; font-size: 14px; }
+.bars { display: flex; flex-direction: column; gap: 12px; }
+.bar { display: grid; grid-template-columns: 140px 1fr 64px; align-items: center; gap: 12px; font-variant-numeric: tabular-nums; }
+.bar .name { font-weight: 600; font-size: 15px; }
+.bar .track { height: 14px; background: var(--bar-track); border-radius: 7px; overflow: hidden; }
+.bar .fill { height: 100%; width: 0; background: var(--muted); border-radius: 7px; transition: width .5s ease; }
+.bar.top .fill { background: var(--accent); }
+.bar .pct { text-align: right; font-size: 15px; }
+.symptom { margin-top: 18px; padding: 12px 14px; border-radius: 10px; background: var(--accent-soft); font-size: 14px; }
+.status { font-size: 14px; color: var(--muted); }
+.warn { background: var(--warn-bg); border-radius: 10px; padding: 12px 14px; font-size: 14px; }
+.facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+@media (max-width: 760px) { .facts { grid-template-columns: 1fr 1fr; } }
+.fact .v { font-family: var(--display); font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.fact .k { color: var(--muted); font-size: 13px; }
+.empty { color: var(--muted); font-size: 15px; }
+.progress { height: 10px; background: var(--bar-track); border-radius: 5px; overflow: hidden; margin-top: 10px; }
+.progress > span { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 5px; transition: width .2s ease; }
+.progress.indet > span { width: 35%; animation: indet 1.1s ease-in-out infinite; }
+@keyframes indet { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+@media (prefers-reduced-motion: reduce) { .progress > span { transition: none; } .progress.indet > span { animation: none; width: 100%; opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .bar .fill, .drop { transition: none; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <p class="eyebrow">Clasificador de enfermedades del arroz</p>
+    <h1>Sube una foto de una hoja y el modelo identifica la enfermedad</h1>
+    <p class="lead">El modelo (ViT-S/16) se ejecuta en tu navegador: la foto no sale de tu dispositivo. Reconoce 4 enfermedades: tizón bacteriano, añublo, mancha marrón y Tungro.</p>
+  </header>
+
+  <div class="grid">
+    <section class="panel" aria-labelledby="t-foto">
+      <h2 id="t-foto">Foto de la hoja</h2>
+      <label class="drop" id="drop" for="file">
+        <img id="preview" alt="Foto seleccionada" hidden>
+        <span class="hint" id="hint">Arrastra una foto aquí o toca para elegirla (JPG o PNG)</span>
+        <span class="btn" aria-hidden="true">Elegir foto</span>
+        <input type="file" id="file" accept="image/*">
+      </label>
+      <p class="status" id="status" style="margin:12px 0 0">Cargando el modelo…</p>
+      <div class="progress indet" id="prog" role="progressbar" aria-labelledby="status" aria-valuemin="0" aria-valuemax="100"><span id="progfill"></span></div>
+    </section>
+
+    <section class="panel" aria-labelledby="t-res" aria-live="polite">
+      <h2 id="t-res">Resultado</h2>
+      <p class="empty" id="empty">Aquí verás la enfermedad más probable y la probabilidad de cada una de las 4 clases.</p>
+      <div id="result" hidden>
+        <p class="verdict" id="verdict"></p>
+        <p class="conf" id="conf"></p>
+        <div class="bars" id="bars"></div>
+        <p class="symptom" id="symptom"></p>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel" aria-labelledby="t-modelo">
+    <h2 id="t-modelo">Sobre el modelo</h2>
+    <div class="facts" style="margin:14px 0 16px">
+      <div class="fact"><div class="v" id="f-acc">97,60 %</div><div class="k">accuracy en prueba de este modelo (sin fuga)</div></div>
+      <div class="fact"><div class="v">57,9 %</div><div class="k">accuracy con fotos de otras fuentes</div></div>
+      <div class="fact"><div class="v">96,5 %</div><div class="k">accuracy con ruido en la imagen</div></div>
+      <div class="fact"><div class="v">224 px</div><div class="k">tamaño de entrada</div></div>
+    </div>
+    <p class="warn">Entrenado con un solo dataset (Kaggle, unas 300 escenas). Con fotos de otras cámaras, fondos o luz acierta mucho menos. Es un primer diagnóstico orientativo, no reemplaza a un agrónomo.</p>
+  </section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/ort.min.js"></script>
+<script>
+const CLASSES = ["Bacterialblight", "Blast", "Brownspot", "Tungro"];
+const NOMBRES = { Bacterialblight: "Tizón bacteriano", Blast: "Añublo (Blast)", Brownspot: "Mancha marrón", Tungro: "Tungro" };
+const SINTOMAS = {
+  Bacterialblight: "Síntoma típico: borde de la hoja seco y amarillento que avanza desde la punta.",
+  Blast: "Síntoma típico: manchas en forma de rombo con centro gris y borde marrón.",
+  Brownspot: "Síntoma típico: manchas marrones redondas u ovaladas repartidas por la hoja.",
+  Tungro: "Síntoma típico: hojas amarillas o anaranjadas y plantas más pequeñas."
+};
+let MEAN = [0.5, 0.5, 0.5], STD = [0.5, 0.5, 0.5], SIZE = 224;
+const $ = id => document.getElementById(id);
+let session = null;
+
+async function loadModel() {
+  try {
+    try {
+      const meta = await (await fetch("rice_vit_meta.json")).json();
+      if (meta.mean) MEAN = meta.mean; if (meta.std) STD = meta.std; if (meta.img_size) SIZE = meta.img_size;
+      if (meta.test_acc_onnx_int8) $("f-acc").textContent = (meta.test_acc_onnx_int8 * 100).toFixed(2).replace(".", ",") + " %";
+    } catch (e) { /* se usan los valores por defecto de ViT-S/16 */ }
+    ort.env.wasm.numThreads = 1;
+    ort.env.wasm.wasmPaths = new URL("./", location.href).href;
+    const parts = await (await fetch("model_parts.json")).json();
+    const total = parts.reduce((s, p) => s + p.size, 0), model = new Uint8Array(total), mb = v => (v / 1e6).toFixed(1).replace(".", ",");
+    let got = 0;
+    setProg(0);
+    for (const p of parts) {
+      const b = new Uint8Array(await (await fetch(p.url)).arrayBuffer());
+      model.set(b.subarray(0, total - got), got); got += b.length;
+      const pc = Math.min(100, got / total * 100);
+      setProg(pc);
+      $("status").textContent = `Descargando el modelo… ${Math.round(pc)} % (${mb(Math.min(got, total))} de ${mb(total)} MB)`;
+    }
+    $("status").textContent = "Preparando el modelo…"; setProg(null);
+    await new Promise(r => setTimeout(r, 30));
+    session = await ort.InferenceSession.create(model, { executionProviders: ["wasm"] });
+    hideProg();
+    $("status").textContent = `Modelo listo (${mb(total)} MB). Elige una foto.`;
+  } catch (e) {
+    hideProg();
+    $("status").textContent = "No se pudo cargar el modelo. Recarga la página para intentarlo de nuevo.";
+    console.error(e);
+  }
+}
+
+function setProg(p) {
+  const bar = $("prog"); bar.hidden = false;
+  if (p == null) { bar.classList.add("indet"); $("progfill").style.width = ""; return; }
+  bar.classList.remove("indet"); $("progfill").style.width = p.toFixed(1) + "%"; bar.setAttribute("aria-valuenow", Math.round(p));
+}
+function hideProg() { $("prog").hidden = true; }
+
+function toTensor(img) {
+  const c = document.createElement("canvas"); c.width = SIZE; c.height = SIZE;
+  const ctx = c.getContext("2d"); ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(img, 0, 0, SIZE, SIZE);
+  const d = ctx.getImageData(0, 0, SIZE, SIZE).data, n = SIZE * SIZE, x = new Float32Array(3 * n);
+  for (let i = 0; i < n; i++) for (let ch = 0; ch < 3; ch++) x[ch * n + i] = (d[i * 4 + ch] / 255 - MEAN[ch]) / STD[ch];
+  return new ort.Tensor("float32", x, [1, 3, SIZE, SIZE]);
+}
+
+function softmax(a) { const m = Math.max(...a), e = a.map(v => Math.exp(v - m)), s = e.reduce((p, q) => p + q, 0); return e.map(v => v / s); }
+const pct = v => (v * 100).toFixed(1).replace(".", ",") + " %";
+
+async function classify(file) {
+  if (!file || !file.type.startsWith("image/")) { $("status").textContent = "Ese archivo no es una imagen. Elige un JPG o PNG."; return; }
+  const url = URL.createObjectURL(file), img = $("preview");
+  img.src = url; img.hidden = false; $("hint").textContent = file.name;
+  await img.decode().catch(() => {});
+  if (!session) { $("status").textContent = "El modelo aún se está cargando; la foto se analizará en cuanto esté listo."; await waitSession(); }
+  $("status").textContent = "Analizando la foto…"; setProg(null);
+  await new Promise(r => setTimeout(r, 30));
+  const t0 = performance.now();
+  const out = await session.run({ input: toTensor(img) });
+  hideProg();
+  const probs = softmax(Array.from(out[session.outputNames[0]].data));
+  const order = probs.map((p, i) => [p, i]).sort((a, b) => b[0] - a[0]);
+  const best = CLASSES[order[0][1]];
+  $("verdict").textContent = NOMBRES[best];
+  $("conf").textContent = `Probabilidad ${pct(order[0][0])} · clase del modelo: ${best}`;
+  $("bars").innerHTML = order.map(([p, i]) => `<div class="bar${i === order[0][1] ? " top" : ""}"><span class="name">${NOMBRES[CLASSES[i]]}</span><span class="track"><span class="fill" style="display:block" data-w="${(p * 100).toFixed(1)}"></span></span><span class="pct">${pct(p)}</span></div>`).join("");
+  requestAnimationFrame(() => document.querySelectorAll(".fill").forEach(f => f.style.width = f.dataset.w + "%"));
+  $("symptom").textContent = SINTOMAS[best] + (order[0][0] < 0.6 ? " La probabilidad es baja: prueba con una foto más cercana y bien iluminada de una sola hoja." : "");
+  $("empty").hidden = true; $("result").hidden = false;
+  $("status").textContent = `Analizada en ${Math.round(performance.now() - t0)} ms.`;
+}
+function waitSession() { return new Promise(r => { const t = setInterval(() => { if (session) { clearInterval(t); r(); } }, 200); }); }
+
+$("file").addEventListener("change", e => classify(e.target.files[0]));
+const drop = $("drop");
+["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => classify(e.dataTransfer.files[0]));
+document.addEventListener("paste", e => { const f = [...(e.clipboardData?.files || [])][0]; if (f) classify(f); });
+loadModel();
+</script>
